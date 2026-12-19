@@ -74,7 +74,8 @@ class NoteNotifier @Inject constructor(
             .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
+            // 点击通知不自动消失（保留在通知栏，可手动滑动清除）
+            .setAutoCancel(false)
             .build()
         return runCatching {
             NotificationManagerCompat.from(context).notify(id, notification)
