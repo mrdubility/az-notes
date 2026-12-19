@@ -39,6 +39,7 @@
     <string name="action_more">More</string>
     <string name="action_rename">Rename</string>
     <string name="action_duplicate">Duplicate</string>
+    <string name="action_send_to_notification">Send to notification</string>
     <string name="action_delete">Delete</string>
     <string name="action_favorite">Favorite</string>
     <string name="action_unfavorite">Unfavorite</string>
@@ -111,6 +112,10 @@
     <string name="msg_merge_partial">Merged %1$d notes, failed to remove %2$d source notes</string>
     <string name="msg_merge_failed">Failed to merge notes</string>
     <string name="msg_copied">Copied</string>
+    <string name="msg_notification_permission_denied">Notification permission denied; cannot send to notification</string>
+    <string name="msg_notification_failed">Failed to send to notification; check notification permission</string>
+    <string name="notification_channel_name">Note notifications</string>
+    <string name="notification_channel_description">Show note title and summary in the notification bar</string>
 
     <!-- Favorites (local only, not synced) -->
     <string name="fav_title">Favorites</string>

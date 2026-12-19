@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.az.notes.R
 import com.az.notes.data.media.AttachmentRepository
 import com.az.notes.data.media.ImageImportRepository
+import com.az.notes.data.notification.NoteNotifier
 import com.az.notes.data.settings.SettingsRepository
 import com.az.notes.data.storage.LinkRewriter
 import com.az.notes.data.storage.TrashItem
@@ -137,6 +138,7 @@ class NotesViewModel @Inject constructor(
     private val trashRepository: TrashRepository,
     private val attachmentRepository: AttachmentRepository,
     private val imageImportRepository: ImageImportRepository,
+    private val noteNotifier: NoteNotifier,
     private val syncEngine: SyncEngine,
     private val syncScheduler: SyncScheduler,
     syncRunNotifier: SyncRunNotifier
@@ -1169,6 +1171,27 @@ class NotesViewModel @Inject constructor(
                     it.copy(message = UiMessage(UiText.of(R.string.msg_duplicated, File(newPath).name)))
                 }
                 scheduleSaveSync()
+            }
+        }
+    }
+
+    /**
+     * 发送笔记到通知栏：标题取列表显示名（去扩展名），摘要按列表页当前
+     * `previewChars` 设置生成（复用预览缓存与列表完全一致）；通知点击跳转到该笔记。
+     */
+    fun sendToNotification(node: FileNode) {
+        if (node.isDirectory) return
+        viewModelScope.launch {
+            val previewChars = currentSettings.previewChars
+            val summary = withContext(Dispatchers.IO) { previewFor(node, previewChars) }
+            val title = if (node.isMarkdown) node.name.substringBeforeLast('.') else node.name
+            val ok = withContext(Dispatchers.IO) {
+                noteNotifier.showNote(node.absolutePath, title, summary)
+            }
+            if (!ok) {
+                _state.update {
+                    it.copy(message = UiMessage(UiText.of(R.string.msg_notification_failed)))
+                }
             }
         }
     }

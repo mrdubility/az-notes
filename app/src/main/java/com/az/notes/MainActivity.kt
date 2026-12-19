@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.az.notes.data.notification.NoteNotifier
 import com.az.notes.ui.MainViewModel
 import com.az.notes.ui.navigation.AzNotesNavHost
 import com.az.notes.ui.theme.AzNotesTheme
@@ -101,6 +102,13 @@ class MainActivity : ComponentActivity() {
      */
     private fun handleShareIntent(intent: Intent?) {
         when (intent?.action) {
+            NoteNotifier.ACTION_OPEN_NOTE -> {
+                val path = intent.getStringExtra(NoteNotifier.EXTRA_NOTE_PATH)
+                if (!path.isNullOrBlank()) {
+                    mainViewModel.setPendingOpenNote(path)
+                    setIntent(Intent())
+                }
+            }
             Intent.ACTION_SEND -> {
                 val type = intent.type.orEmpty()
                 if (type.startsWith("image/")) {

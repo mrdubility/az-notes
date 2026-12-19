@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -66,6 +67,14 @@ fun AzNotesNavHost(
         } else {
             navController.navigate(Routes.reader(path))
         }
+    }
+
+    // 通知栏点击：打开对应笔记并清空待处理路径
+    val pendingOpenNote by mainViewModel.pendingOpenNote.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingOpenNote, ready) {
+        val path = pendingOpenNote ?: return@LaunchedEffect
+        openNote(path)
+        mainViewModel.consumePendingOpenNote()
     }
 
     // 无门禁引导页：首启由内置默认仓库（App 私有目录）兜底，直接进入主页；

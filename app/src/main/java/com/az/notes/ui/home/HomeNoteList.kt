@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material3.CircularProgressIndicator
@@ -94,6 +95,7 @@ internal fun NotesListContent(
     onTogglePin: (NoteListItem) -> Unit,
     onMove: (NoteListItem) -> Unit,
     onDuplicate: (NoteListItem) -> Unit,
+    onSendToNotification: (NoteListItem) -> Unit,
     onSearchHistorySelect: (String) -> Unit,
     onSearchHistoryRemove: (String) -> Unit,
     onSearchHistoryClear: () -> Unit,
@@ -200,7 +202,8 @@ internal fun NotesListContent(
                                 onToggleFavorite = { onToggleFavorite(item) },
                                 onTogglePin = { onTogglePin(item) },
                                 onMove = { onMove(item) },
-                                onDuplicate = { onDuplicate(item) }
+                                onDuplicate = { onDuplicate(item) },
+                                onSendToNotification = { onSendToNotification(item) }
                             )
                         }
                         // 后续批次装载指示（滚动到底自动触发）
@@ -337,7 +340,8 @@ private fun NoteRow(
     onToggleFavorite: () -> Unit,
     onTogglePin: () -> Unit,
     onMove: () -> Unit,
-    onDuplicate: () -> Unit
+    onDuplicate: () -> Unit,
+    onSendToNotification: () -> Unit
 ) {
     val node = item.node
     Column(
@@ -378,6 +382,7 @@ private fun NoteRow(
                         onTogglePin = null,
                         onRename = onRename,
                         onDuplicate = null,
+                        onSendToNotification = null,
                         onMove = onMove,
                         onDelete = onDelete
                     )
@@ -429,6 +434,7 @@ private fun NoteRow(
                         onTogglePin = onTogglePin,
                         onRename = onRename,
                         onDuplicate = onDuplicate,
+                        onSendToNotification = onSendToNotification,
                         onMove = onMove,
                         onDelete = onDelete
                     )
@@ -473,8 +479,9 @@ private fun SelectIndicator(selected: Boolean) {
 }
 
 /**
- * ⋮ 按钮：点击在按钮旁弹出浮层菜单（收藏 / 置顶 / 重命名 / 复制 / 移动 / 删除），替代底部弹窗以便单手操作；
- * 文件夹不显示收藏、置顶与复制项（[onToggleFavorite] / [onTogglePin] / [onDuplicate] 为 null）。
+ * ⋮ 按钮：点击在按钮旁弹出浮层菜单（收藏 / 置顶 / 重命名 / 复制 / 发送到通知栏 / 移动 / 删除），
+ * 替代底部弹窗以便单手操作；文件夹不显示收藏、置顶、复制与发送到通知栏项
+ * （[onToggleFavorite] / [onTogglePin] / [onDuplicate] / [onSendToNotification] 为 null）。
  */
 @Composable
 private fun NoteMoreButton(
@@ -484,6 +491,7 @@ private fun NoteMoreButton(
     onTogglePin: (() -> Unit)?,
     onRename: () -> Unit,
     onDuplicate: (() -> Unit)?,
+    onSendToNotification: (() -> Unit)?,
     onMove: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -550,6 +558,16 @@ private fun NoteMoreButton(
                     onClick = {
                         menuOpen = false
                         duplicate()
+                    }
+                )
+            }
+            onSendToNotification?.let { send ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_send_to_notification)) },
+                    leadingIcon = { Icon(Icons.Outlined.NotificationsNone, null) },
+                    onClick = {
+                        menuOpen = false
+                        send()
                     }
                 )
             }

@@ -1,9 +1,14 @@
 package com.az.notes.ui.home
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -66,11 +71,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.az.notes.R
 import com.az.notes.data.media.AttachmentRepository
 import com.az.notes.domain.model.ConflictMergeState
+import com.az.notes.domain.model.FileNode
 import com.az.notes.ui.common.resolve
 import com.az.notes.ui.common.showTimedSnackbar
 import com.az.notes.ui.components.MoveTargetDialog
@@ -134,6 +141,24 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+
+    // 发送到通知栏（Android 13+ 先申请通知权限）：待发送笔记暂存到权限回调里
+    var pendingNotificationNode by remember { mutableStateOf<FileNode?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val node = pendingNotificationNode
+        pendingNotificationNode = null
+        if (granted && node != null) {
+            viewModel.sendToNotification(node)
+        } else if (!granted) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.msg_notification_permission_denied),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<NoteListItem?>(null) }
@@ -455,6 +480,20 @@ fun HomeScreen(
                         moveSingle = item.node.absolutePath
                     },
                     onDuplicate = { item -> viewModel.copyNote(item.node) },
+                    onSendToNotification = { item ->
+                        val node = item.node
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            pendingNotificationNode = node
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.sendToNotification(node)
+                        }
+                    },
                     onSearchHistorySelect = { query -> viewModel.onSearchQueryChange(query) },
                     onSearchHistoryRemove = { query -> viewModel.removeSearchHistory(query) },
                     onSearchHistoryClear = { viewModel.clearSearchHistory() },

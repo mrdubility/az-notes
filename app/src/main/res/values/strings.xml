@@ -39,6 +39,7 @@
     <string name="action_more">更多操作</string>
     <string name="action_rename">重命名</string>
     <string name="action_duplicate">复制副本</string>
+    <string name="action_send_to_notification">发送到通知栏</string>
     <string name="action_delete">删除</string>
     <string name="action_favorite">收藏</string>
     <string name="action_unfavorite">取消收藏</string>
@@ -111,6 +112,10 @@
     <string name="msg_merge_partial">已合并 %1$d 篇笔记，%2$d 篇源笔记移除失败</string>
     <string name="msg_merge_failed">合并笔记失败</string>
     <string name="msg_copied">已复制</string>
+    <string name="msg_notification_permission_denied">未授予通知权限，无法发送到通知栏</string>
+    <string name="msg_notification_failed">发送到通知栏失败，请检查通知权限</string>
+    <string name="notification_channel_name">笔记通知</string>
+    <string name="notification_channel_description">将笔记标题与正文摘要发送到通知栏</string>
 
     <!-- 收藏夹（仅本地，不参与同步） -->
     <string name="fav_title">收藏夹</string>

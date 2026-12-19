@@ -94,6 +94,23 @@ class MainViewModel @Inject constructor(
         _sharedImageUri.value = null
     }
 
+    /**
+     * 通知栏点击打开的笔记路径：由 [com.az.notes.MainActivity] 从通知 Intent 写入，
+     * 导航图消费后打开对应笔记并清空。
+     */
+    private val _pendingOpenNote = MutableStateFlow<String?>(null)
+    val pendingOpenNote: StateFlow<String?> = _pendingOpenNote.asStateFlow()
+
+    /** 记录通知点击要打开的笔记绝对路径。 */
+    fun setPendingOpenNote(path: String) {
+        if (path.isNotBlank()) _pendingOpenNote.value = path
+    }
+
+    /** 笔记已由导航图打开，清空避免重复处理。 */
+    fun consumePendingOpenNote() {
+        _pendingOpenNote.value = null
+    }
+
     /** App 退到后台时冲刷排队中的“保存后同步”（详见 SyncScheduler.flushPendingSaveSync）。 */
     fun flushPendingSync() {
         viewModelScope.launch { runCatching { syncScheduler.flushPendingSaveSync() } }
