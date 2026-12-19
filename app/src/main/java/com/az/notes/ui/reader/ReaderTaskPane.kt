@@ -1,5 +1,6 @@
 package com.az.notes.ui.reader
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,6 +65,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -269,6 +271,7 @@ internal fun TaskListPane(
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val filter = runCatching { TaskFilter.valueOf(filterName) }.getOrDefault(TaskFilter.ALL)
 
     // 非定制属性（note_type 之外的普通属性）
@@ -581,6 +584,11 @@ internal fun TaskListPane(
                                     onClick = {
                                         menuOpen = false
                                         clipboard.setText(AnnotatedString(task.text))
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.msg_copied),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 )
                                 DropdownMenuItem(

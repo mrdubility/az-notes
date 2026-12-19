@@ -106,10 +106,11 @@
     <string name="msg_duplicated">Duplicated as \"%1$s\"</string>
     <string name="msg_duplicate_failed">Failed to duplicate</string>
     <string name="msg_merge_need_two">Select at least 2 notes</string>
-    <string name="msg_merge_too_many">You can merge up to %1$d notes</string>
+    <string name="msg_merge_too_many">You can merge up to %1$d notes at a time</string>
     <string name="msg_merged">Merged %1$d notes</string>
     <string name="msg_merge_partial">Merged %1$d notes, failed to remove %2$d source notes</string>
     <string name="msg_merge_failed">Failed to merge notes</string>
+    <string name="msg_copied">Copied</string>
 
     <!-- Favorites (local only, not synced) -->
     <string name="fav_title">Favorites</string>

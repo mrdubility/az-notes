@@ -106,10 +106,11 @@
     <string name="msg_duplicated">已复制为「%1$s」</string>
     <string name="msg_duplicate_failed">复制失败</string>
     <string name="msg_merge_need_two">请至少选择 2 篇笔记</string>
-    <string name="msg_merge_too_many">最多只能合并 %1$d 篇笔记</string>
+    <string name="msg_merge_too_many">单次最多合并 %1$d 篇笔记</string>
     <string name="msg_merged">已合并 %1$d 篇笔记</string>
     <string name="msg_merge_partial">已合并 %1$d 篇笔记，%2$d 篇源笔记移除失败</string>
     <string name="msg_merge_failed">合并笔记失败</string>
+    <string name="msg_copied">已复制</string>
 
     <!-- 收藏夹（仅本地，不参与同步） -->
     <string name="fav_title">收藏夹</string>

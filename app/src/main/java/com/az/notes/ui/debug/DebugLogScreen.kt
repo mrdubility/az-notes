@@ -1,6 +1,7 @@
 package com.az.notes.ui.debug
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,13 +52,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.az.notes.ui.common.rememberCopiedToastClipboard
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -491,6 +496,8 @@ private fun TypeChips(selected: Set<DebugLogType>, onToggle: (DebugLogType) -> U
 @Composable
 private fun LogViewerDialog(lines: List<String>, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val copiedClipboard = rememberCopiedToastClipboard()
     // 最大渲染行数——避免万行级别 Column+SelectionContainer 卡顿；
     // 超出时显示最近 N 行并提示导出完整文件。
     val maxRenderLines = 500
@@ -524,7 +531,14 @@ private fun LogViewerDialog(lines: List<String>, onDismiss: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(end = 4.dp)
                         )
-                        IconButton(onClick = { clipboard.setText(AnnotatedString(lines.joinToString("\n"))) }) {
+                        IconButton(onClick = {
+                            clipboard.setText(AnnotatedString(lines.joinToString("\n")))
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.msg_copied),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }) {
                             Icon(Icons.Default.ContentCopy, stringResource(R.string.debug_logs_copy_all))
                         }
                     }
@@ -542,28 +556,30 @@ private fun LogViewerDialog(lines: List<String>, onDismiss: () -> Unit) {
                     val truncated = lines.size > maxRenderLines
                     // SelectionContainer + Column + verticalScroll：支持长按拖选多行复制，
                     // 不用 LazyColumn 避免 item 回收导致 SelectionContainer LayoutCoordinates 失效。
-                    SelectionContainer(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Column {
-                            reversed.forEach { line ->
-                                Text(
-                                    text = line,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            if (truncated) {
-                                Text(
-                                    text = stringResource(R.string.debug_logs_truncated, maxRenderLines),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                )
+                    CompositionLocalProvider(LocalClipboard provides copiedClipboard) {
+                        SelectionContainer(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Column {
+                                reversed.forEach { line ->
+                                    Text(
+                                        text = line,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (truncated) {
+                                    Text(
+                                        text = stringResource(R.string.debug_logs_truncated, maxRenderLines),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }

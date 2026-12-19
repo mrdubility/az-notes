@@ -3,6 +3,7 @@ package com.az.notes.ui.ai
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -340,7 +341,7 @@ fun AiChatScreen(
     val copyToClipboard: (String) -> Unit = { text ->
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("az-notes-ai-chat", text))
-        scope.launch { snackbarHostState.showTimedSnackbar(context.getString(R.string.ai_chat_copied)) }
+        Toast.makeText(context, context.getString(R.string.ai_chat_copied), Toast.LENGTH_SHORT).show()
     }
 
     // 系统图片选择器（相册）：选中后交 VM 预处理（压缩 + 临时落盘，§7）

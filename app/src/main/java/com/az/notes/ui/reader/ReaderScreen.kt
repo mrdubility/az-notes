@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ import coil3.size.Size as CoilSize
 import com.az.notes.R
 import com.az.notes.domain.markdown.HeadingExtractor
 import com.az.notes.ui.common.azNotesMarkdownTypography
+import com.az.notes.ui.common.rememberCopiedToastClipboard
 import com.az.notes.ui.common.rememberTagUriHandler
 import com.az.notes.ui.common.rememberWikiLinkUriHandler
 import com.az.notes.ui.common.resolve
@@ -103,6 +105,7 @@ fun ReaderScreen(
     var previewRemote by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val copiedClipboard = rememberCopiedToastClipboard()
 
     // 新建待办（fresh）退出清理：无条目（正文为空）时删除占位文件（与空笔记 fresh 清理一致）；
     // 顶栏返回按钮与系统返回键走同一路径
@@ -333,8 +336,10 @@ fun ReaderScreen(
                     CompositionLocalProvider(LocalUriHandler provides wikiUriHandler) {
                         val tagUriHandler = rememberTagUriHandler(onOpenTag)
                         CompositionLocalProvider(LocalUriHandler provides tagUriHandler) {
-                            // 长按选择正文：选区与系统文本操作条（复制 / 全选）由 SelectionContainer 提供
-                            SelectionContainer {
+                            // 长按选择正文：选区与系统文本操作条（复制 / 全选）由 SelectionContainer 提供；
+                            // 复制成功后由 copiedClipboard 弹系统 Toast「已复制」
+                            CompositionLocalProvider(LocalClipboard provides copiedClipboard) {
+                                SelectionContainer {
                                 Markdown(
                                     markdownState = markdownState,
                                     modifier = Modifier.fillMaxSize(),
@@ -408,7 +413,8 @@ fun ReaderScreen(
                                         }
                                     }
                                 }
-                            )
+                                )
+                            }
                         }
                         }
                     }
