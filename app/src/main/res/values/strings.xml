@@ -61,6 +61,11 @@
     <string name="home_selected_count">已选 %1$d 项</string>
     <string name="home_select_all">全选</string>
     <string name="home_select_move">移动</string>
+    <string name="home_select_merge">合并笔记</string>
+    <string name="home_merge_title">合并笔记</string>
+    <string name="home_merge_hint">第 1 篇为主笔记，其余按以下顺序追加到其末尾（最多 10 篇），合并后源笔记会被移除。</string>
+    <string name="home_merge_move_up">上移</string>
+    <string name="home_merge_move_down">下移</string>
     <string name="home_move_title">移动到文件夹</string>
     <string name="home_move_root">根目录</string>
     <string name="folder_new_subfolder">在此文件夹中新建</string>
@@ -100,6 +105,11 @@
     <string name="msg_delete_partial">已删除 %1$d 项，%2$d 项失败</string>
     <string name="msg_duplicated">已复制为「%1$s」</string>
     <string name="msg_duplicate_failed">复制失败</string>
+    <string name="msg_merge_need_two">请至少选择 2 篇笔记</string>
+    <string name="msg_merge_too_many">最多只能合并 %1$d 篇笔记</string>
+    <string name="msg_merged">已合并 %1$d 篇笔记</string>
+    <string name="msg_merge_partial">已合并 %1$d 篇笔记，%2$d 篇源笔记移除失败</string>
+    <string name="msg_merge_failed">合并笔记失败</string>
 
     <!-- 收藏夹（仅本地，不参与同步） -->
     <string name="fav_title">收藏夹</string>

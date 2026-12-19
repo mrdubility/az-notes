@@ -92,6 +92,7 @@ internal fun HomeTopBar(
     onSelectAll: () -> Unit,
     onFavoriteSelected: () -> Unit,
     onMoveSelected: () -> Unit,
+    onMergeSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
     /** 顶栏切换仓库（记忆为下次启动 / 分享的目标仓库） */
     onSwitchVault: (String) -> Unit,
@@ -209,6 +210,14 @@ internal fun HomeTopBar(
                                 onClick = {
                                     selectMenuOpen = false
                                     onMoveSelected()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.home_select_merge)) },
+                                enabled = selectedCount > 0,
+                                onClick = {
+                                    selectMenuOpen = false
+                                    onMergeSelected()
                                 }
                             )
                             DropdownMenuItem(

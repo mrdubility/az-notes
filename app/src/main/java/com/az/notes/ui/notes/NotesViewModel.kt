@@ -15,6 +15,7 @@ import com.az.notes.data.storage.VaultNameIndex
 import com.az.notes.data.storage.VaultRepository
 import com.az.notes.data.sync.SyncEngine
 import com.az.notes.data.sync.SyncRunNotifier
+import com.az.notes.domain.markdown.FrontmatterParser
 import com.az.notes.domain.model.AppSettings
 import com.az.notes.domain.model.FileNode
 import com.az.notes.domain.model.NoteSortOrder
@@ -94,6 +95,8 @@ data class NotesUiState(
     /** 多选模式（长按进入）：批量移动笔记 */
     val selectMode: Boolean = false,
     val selectedPaths: Set<String> = emptySet(),
+    /** 待合并笔记路径（非 null = 显示合并排序对话框；已按当前列表顺序排列） */
+    val mergeCandidates: List<String>? = null,
     /** 批量移动对话框的目标文件夹列表（null = 尚未加载） */
     val moveTargets: List<FileNode>? = null,
     /** 移动对话框的目标仓库 id（null = 未指定；打开时默认当前仓库） */
@@ -225,6 +228,7 @@ class NotesViewModel @Inject constructor(
                         searchResults = emptyList(),
                         selectMode = false,
                         selectedPaths = emptySet(),
+                        mergeCandidates = null,
                         moveTargets = null,
                         moveTargetVaultId = null
                     )
@@ -858,7 +862,7 @@ class NotesViewModel @Inject constructor(
 
     /** 退出多选模式。 */
     fun exitSelectMode() {
-        _state.update { it.copy(selectMode = false, selectedPaths = emptySet()) }
+        _state.update { it.copy(selectMode = false, selectedPaths = emptySet(), mergeCandidates = null) }
     }
 
     /** 全选 / 取消全选当前列表。 */
@@ -870,6 +874,110 @@ class NotesViewModel @Inject constructor(
             } else {
                 s.copy(selectMode = true, selectedPaths = all)
             }
+        }
+    }
+
+    /**
+     * 请求合并多选笔记：仅统计笔记（文件夹忽略），并校验数量在 2..[MAX_MERGE_NOTES] 之间；
+     * 校验通过后按当前列表顺序给出候选路径，由界面弹出可调序的合并确认框。
+     */
+    fun requestMergeSelected() {
+        val selected = _state.value.selectedPaths
+        if (selected.isEmpty()) return
+        val notes = _state.value.items
+            .map { it.node }
+            .filter { !it.isDirectory && it.isMarkdown && it.absolutePath in selected }
+            .map { it.absolutePath }
+        when {
+            notes.size < 2 -> _state.update {
+                it.copy(message = UiMessage(UiText.of(R.string.msg_merge_need_two)))
+            }
+            notes.size > MAX_MERGE_NOTES -> _state.update {
+                it.copy(message = UiMessage(UiText.of(R.string.msg_merge_too_many, MAX_MERGE_NOTES)))
+            }
+            else -> _state.update { it.copy(mergeCandidates = notes) }
+        }
+    }
+
+    /** 关闭合并排序对话框。 */
+    fun dismissMergeDialog() {
+        _state.update { it.copy(mergeCandidates = null) }
+    }
+
+    /**
+     * 按 [orderedPaths] 顺序合并笔记：首篇作为主笔记保留，其余笔记去掉 frontmatter 后
+     * 以 `---` 分隔线追加到首篇末尾；成功后把源笔记移入回收站（回收站关闭时物理删除）。
+     * 合并后退出多选、保序刷新列表并调度自动同步。
+     */
+    fun mergeNotes(orderedPaths: List<String>) {
+        viewModelScope.launch {
+            val vault = currentSettings.vaultPath
+            if (vault.isNullOrBlank()) {
+                _state.update { it.copy(message = UiMessage(UiText.of(R.string.home_no_vault))) }
+                return@launch
+            }
+            val paths = orderedPaths.distinct()
+            when {
+                paths.size < 2 -> {
+                    _state.update { it.copy(message = UiMessage(UiText.of(R.string.msg_merge_need_two))) }
+                    return@launch
+                }
+                paths.size > MAX_MERGE_NOTES -> {
+                    _state.update {
+                        it.copy(message = UiMessage(UiText.of(R.string.msg_merge_too_many, MAX_MERGE_NOTES)))
+                    }
+                    return@launch
+                }
+            }
+            val toTrash = currentSettings.trashEnabled
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val first = paths.first()
+                    val merged = buildString {
+                        append(vaultRepository.readText(first).trimEnd())
+                        paths.drop(1).forEach { path ->
+                            val body = FrontmatterParser.strip(vaultRepository.readText(path)).trim()
+                            if (body.isNotEmpty()) append("\n\n---\n\n").append(body)
+                        }
+                    }
+                    vaultRepository.writeTextAtomically(first, merged)
+                    var removeFailed = 0
+                    paths.drop(1).forEach { path ->
+                        val ok = if (toTrash) {
+                            trashRepository.moveToTrash(vault, path) != null
+                        } else {
+                            vaultRepository.delete(path)
+                        }
+                        if (!ok) removeFailed++
+                    }
+                    removeFailed
+                }
+            }
+            if (result.isFailure) {
+                _state.update {
+                    it.copy(
+                        mergeCandidates = null,
+                        message = UiMessage(UiText.of(R.string.msg_merge_failed))
+                    )
+                }
+                return@launch
+            }
+            val removeFailed = result.getOrDefault(0)
+            vaultNameIndex.invalidate()
+            _state.update {
+                it.copy(
+                    mergeCandidates = null,
+                    selectedPaths = emptySet(),
+                    selectMode = false,
+                    message = if (removeFailed > 0) {
+                        UiMessage(UiText.of(R.string.msg_merge_partial, paths.size, removeFailed))
+                    } else {
+                        UiMessage(UiText.of(R.string.msg_merged, paths.size))
+                    }
+                )
+            }
+            reloadItems(pullRefresh = false, preserveOrder = true)
+            scheduleSaveSync()
         }
     }
 
@@ -1346,6 +1454,7 @@ class NotesViewModel @Inject constructor(
                     // 目录 / 偏好变化：选择状态可能指向已失效条目，一并重置
                     selectMode = false,
                     selectedPaths = emptySet(),
+                    mergeCandidates = null,
                     moveTargets = null,
                     moveTargetVaultId = null
                 )
@@ -1541,5 +1650,8 @@ class NotesViewModel @Inject constructor(
 
         /** 新建待办笔记的初始内容：frontmatter 标记 note_type: task，预览页进入待办清单模式。 */
         const val TASK_NOTE_TEMPLATE = "---\nnote_type: task\n---\n"
+
+        /** 单次合并笔记的数量上限。 */
+        const val MAX_MERGE_NOTES = 10
     }
 }

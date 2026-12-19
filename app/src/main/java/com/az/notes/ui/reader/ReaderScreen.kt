@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -351,23 +352,28 @@ fun ReaderScreen(
                                         contentPadding = PaddingValues(horizontal = contentHPad, vertical = 12.dp)
                                     ) {
                                         item(key = "file_name_header") {
-                                            FileNameHeader(
-                                                fileName = state.path.substringAfterLast('/'),
-                                                onEditAttributes = {
-                                                    viewModel.loadPropertyHistory()
-                                                    showAttrEditor = true
-                                                }
-                                            )
+                                            // 标题与「编辑属性」按钮不参与正文选区（全选只选正文）
+                                            DisableSelection {
+                                                FileNameHeader(
+                                                    fileName = state.path.substringAfterLast('/'),
+                                                    onEditAttributes = {
+                                                        viewModel.loadPropertyHistory()
+                                                        showAttrEditor = true
+                                                    }
+                                                )
+                                            }
                                         }
                                         if (otherAttributes.isNotEmpty()) {
                                             item(key = "note_attrs") {
-                                                NoteAttributesPanel(
-                                                    attributes = otherAttributes,
-                                                    expanded = attrsExpanded,
-                                                    onToggleExpanded = { attrsExpanded = !attrsExpanded },
-                                                    onToggleAttribute = toggleBooleanAttr,
-                                                    modifier = Modifier.padding(bottom = 12.dp)
-                                                )
+                                                DisableSelection {
+                                                    NoteAttributesPanel(
+                                                        attributes = otherAttributes,
+                                                        expanded = attrsExpanded,
+                                                        onToggleExpanded = { attrsExpanded = !attrsExpanded },
+                                                        onToggleAttribute = toggleBooleanAttr,
+                                                        modifier = Modifier.padding(bottom = 12.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                         items(

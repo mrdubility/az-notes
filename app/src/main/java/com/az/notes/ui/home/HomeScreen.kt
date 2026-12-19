@@ -392,6 +392,7 @@ fun HomeScreen(
                         viewModel.loadMoveTargets()
                         moveDialog = true
                     },
+                    onMergeSelected = { viewModel.requestMergeSelected() },
                     onDeleteSelected = { viewModel.deleteSelected() },
                     onSwitchVault = onSwitchVault,
                     onManageVaults = onOpenVaults
@@ -540,6 +541,15 @@ fun HomeScreen(
                     onClick = { viewModel.answerLinkConfirm(update = false) }
                 ) { androidx.compose.material3.Text(stringResource(R.string.link_confirm_skip)) }
             }
+        )
+    }
+
+    // 合并笔记：可调整追加顺序（最多 10 篇），确认后合并并移除源笔记
+    state.mergeCandidates?.let { candidates ->
+        MergeNotesDialog(
+            paths = candidates,
+            onDismiss = viewModel::dismissMergeDialog,
+            onConfirm = { ordered -> viewModel.mergeNotes(ordered) }
         )
     }
 

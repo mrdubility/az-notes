@@ -61,6 +61,11 @@
     <string name="home_selected_count">%1$d selected</string>
     <string name="home_select_all">Select all</string>
     <string name="home_select_move">Move</string>
+    <string name="home_select_merge">Merge notes</string>
+    <string name="home_merge_title">Merge notes</string>
+    <string name="home_merge_hint">The first note is kept and the others are appended to it in this order (up to 10). Source notes will be removed after merging.</string>
+    <string name="home_merge_move_up">Move up</string>
+    <string name="home_merge_move_down">Move down</string>
     <string name="home_move_title">Move to folder</string>
     <string name="home_move_root">Root</string>
     <string name="folder_new_subfolder">Create folder here</string>
@@ -100,6 +105,11 @@
     <string name="msg_delete_partial">Deleted %1$d, %2$d failed</string>
     <string name="msg_duplicated">Duplicated as \"%1$s\"</string>
     <string name="msg_duplicate_failed">Failed to duplicate</string>
+    <string name="msg_merge_need_two">Select at least 2 notes</string>
+    <string name="msg_merge_too_many">You can merge up to %1$d notes</string>
+    <string name="msg_merged">Merged %1$d notes</string>
+    <string name="msg_merge_partial">Merged %1$d notes, failed to remove %2$d source notes</string>
+    <string name="msg_merge_failed">Failed to merge notes</string>
 
     <!-- Favorites (local only, not synced) -->
     <string name="fav_title">Favorites</string>
