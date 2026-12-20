@@ -22,7 +22,11 @@ data class SearchHit(
     val node: FileNode,
     val snippet: String? = null,
     val rank: Int = 2,
-    val ranges: List<IntRange> = emptyList()
+    val ranges: List<IntRange> = emptyList(),
+    /** 命中的查询词（仅多词检索填充，按查询词顺序） */
+    val matchedTerms: List<String> = emptyList(),
+    /** 相关度得分（仅多词检索填充，越高越相关） */
+    val score: Int = 0
 )
 
 /**
@@ -100,6 +104,9 @@ class VaultRepository @Inject constructor() {
 
         /** 片段压缩用的连续空白。 */
         private val WHITESPACE_RUN = Regex("\\s+")
+
+        /** 多词检索的候选词分隔符：空白 / 中英文逗号 / 分号 / 顿号。 */
+        private val QUERY_TERM_SEPARATORS = Regex("[\\s,，;；、]+")
 
         /** 命中片段的前后取字符数。 */
         private const val SNIPPET_BEFORE = 30
@@ -268,6 +275,129 @@ class VaultRepository @Inject constructor() {
             out[index] = hit
         }
         return out
+    }
+
+    /**
+     * 多词宽松检索（AI 搜索工具使用）：查询按空白 / 常用分隔符拆成候选词（最多 [maxTerms] 个），
+     * 任一词命中文件名或正文即返回；按命中词数、标题命中（含前缀加分）、正文/标题词频与
+     * 标题层级命中综合打分，得分降序、修改时间降序排列。
+     * 与 [searchNotes] 的全词命中语义相互独立，不改变主页搜索行为。
+     */
+    fun searchNotesRanked(
+        rootPath: String,
+        query: String,
+        limit: Int = 20,
+        maxTerms: Int = 12
+    ): List<SearchHit> {
+        val root = File(rootPath)
+        if (!root.isDirectory || limit <= 0) return emptyList()
+        val terms = splitQueryTerms(query, maxTerms)
+        if (terms.isEmpty()) return emptyList()
+        val termPairs = terms.map { it to it.lowercase(Locale.ROOT) }
+        val scored = ArrayList<SearchHit>()
+        for (node in listAllNotes(rootPath)) {
+            val title = node.name
+            val titleLower = title.lowercase(Locale.ROOT)
+            val text = contentFor(node)
+            val headingLines = if (text != null) {
+                text.lineSequence().filter { isAtxHeading(it) }.toList()
+            } else emptyList()
+            var score = 0
+            var firstAnchor = -1
+            var firstAnchorLength = 0
+            val matched = ArrayList<String>()
+            for ((term, termLower) in termPairs) {
+                val titleCount = countOccurrences(titleLower, termLower, ignoreCase = false)
+                val contentCount = if (text != null) {
+                    countOccurrences(text, term, ignoreCase = true)
+                } else 0
+                if (titleCount == 0 && contentCount == 0) continue
+                matched += term
+                // 命中不同候选词有基础分，title/正文再分别叠加权重
+                var termScore = 18
+                if (titleCount > 0) {
+                    termScore += 40
+                    if (titleLower.startsWith(termLower)) termScore += 15
+                    termScore += (titleCount - 1).coerceAtMost(3) * 8
+                }
+                if (text != null && contentCount > 0) {
+                    termScore += 10
+                    termScore += (contentCount - 1).coerceAtMost(4) * 2
+                    if (headingLines.any { it.contains(term, ignoreCase = true) }) termScore += 8
+                    val anchor = text.indexOf(term, ignoreCase = true)
+                    if (anchor >= 0 && (firstAnchor < 0 || anchor < firstAnchor)) {
+                        firstAnchor = anchor
+                        firstAnchorLength = term.length
+                    }
+                }
+                score += termScore
+            }
+            if (matched.isEmpty()) continue
+            val snippet = if (text != null && firstAnchor >= 0) {
+                val start = (firstAnchor - SNIPPET_BEFORE).coerceAtLeast(0)
+                val end = (firstAnchor + firstAnchorLength + SNIPPET_AFTER).coerceAtMost(text.length)
+                text.substring(start, end)
+            } else null
+            val titleMatched = matched.any { titleLower.contains(it.lowercase(Locale.ROOT)) }
+            val rank = when {
+                titleMatched && matched.any { titleLower.startsWith(it.lowercase(Locale.ROOT)) } -> 0
+                titleMatched -> 1
+                else -> 2
+            }
+            scored += SearchHit(
+                node = node,
+                snippet = snippet,
+                rank = rank,
+                matchedTerms = matched,
+                score = score
+            )
+        }
+        return scored.sortedWith(
+            compareByDescending<SearchHit> { it.score }
+                .thenByDescending { it.node.lastModified }
+                .thenBy { it.node.relativePath }
+        ).take(limit)
+    }
+
+    /** 拆分多词检索的候选词：支持中英文逗号/分号/顿号，去重并截断到 [maxTerms] 个。 */
+    private fun splitQueryTerms(query: String, maxTerms: Int): List<String> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty() || maxTerms <= 0) return emptyList()
+        val seen = HashSet<String>()
+        val terms = ArrayList<String>()
+        for (raw in trimmed.split(QUERY_TERM_SEPARATORS)) {
+            val term = raw.trim().trim('"', '\'', '“', '”', '‘', '’', '「', '」', '《', '》')
+            if (term.isEmpty()) continue
+            if (seen.add(term.lowercase(Locale.ROOT))) {
+                terms += term
+                if (terms.size >= maxTerms) break
+            }
+        }
+        return terms
+    }
+
+    /** 大小写不敏感（按需）统计 [term] 在 [text] 中出现的次数（不重叠）。 */
+    private fun countOccurrences(text: String, term: String, ignoreCase: Boolean): Int {
+        if (term.isEmpty() || text.length < term.length) return 0
+        var count = 0
+        var from = 0
+        while (from <= text.length - term.length) {
+            val hit = text.indexOf(term, from, ignoreCase)
+            if (hit < 0) break
+            count++
+            from = hit + term.length
+        }
+        return count
+    }
+
+    /** 是否为 Markdown ATX 标题行（`#`~`######` + 空白）；`#tag` 不算标题。 */
+    private fun isAtxHeading(line: String): Boolean {
+        val trimmed = line.trimStart()
+        if (!trimmed.startsWith("#")) return false
+        var level = 0
+        while (level < trimmed.length && level < 6 && trimmed[level] == '#') level++
+        if (level == 0) return false
+        return level == trimmed.length || trimmed[level] == ' ' || trimmed[level] == '\t'
     }
 
     /** 每个词在 [text] 中的全部命中区间（大小写不敏感，重叠不管，按起点排序）。 */

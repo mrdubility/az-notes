@@ -31,9 +31,14 @@ object ToolSpecs {
         ),
         ToolSpec(
             name = SEARCH_NOTES,
-            description = "在当前仓库的全部笔记中搜索关键词（匹配文件名与正文），返回命中的笔记相对路径与上下文片段。",
+            description = "在当前仓库的全部笔记中搜索（匹配文件名与正文）。query 支持用空格或逗号分隔多个候选词，" +
+                "任一词命中即可返回，命中词越多、标题命中排序越靠前。为兼顾同义改写与不同表达习惯，" +
+                "建议一次传入 3~6 个候选词（最多 10 个）：可包含同义/近义表达、书面语与口语/网络用语、" +
+                "上位/下位概念、相关人物/地点/项目/事件、别名/缩写/全称、中英文及可能出现的日期或标题关键词，" +
+                "不要只传用户原句。返回 JSON 数组，每项包含 path（笔记相对路径）、snippet（正文命中片段，" +
+                "仅标题命中时省略）、matched（命中的查询词列表）与 score（相关度分）。",
             parametersJson =
-                """{"type":"object","properties":{"query":{"type":"string","description":"搜索关键词"}},"required":["query"]}"""
+                """{"type":"object","properties":{"query":{"type":"string","description":"搜索词，建议空格分隔 3~6 个同义/相关候选词（最多 10 个）"}},"required":["query"]}"""
         )
     )
 }

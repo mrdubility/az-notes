@@ -140,16 +140,20 @@ class VaultToolExecutor @Inject constructor(
             "\n\n[…已达单次读取上限（$MAX_NOTE_CHARS 字符）；如需继续，请用 offset=${offset + consumedLines} 重新调用 read_note…]"
     }
 
-    /** 全文搜索（文件名 + 正文，上限 [SEARCH_LIMIT] 条），输出 JSON（path/snippet）。 */
+    /** 多词宽松搜索（文件名 + 正文，上限 [SEARCH_LIMIT] 条），输出 JSON（path/snippet/matched/score）。 */
     private fun searchNotes(root: String, args: JsonObject): String {
         val query = stringArg(args, "query") ?: return "错误：缺少 query 参数"
-        val hits = vaultRepository.searchNotes(root, query, limit = SEARCH_LIMIT)
-        if (hits.isEmpty()) return "未找到与「$query」相关的笔记"
+        val hits = vaultRepository.searchNotesRanked(root, query, limit = SEARCH_LIMIT)
+        if (hits.isEmpty()) {
+            return "未找到与「$query」相关的笔记。可尝试更宽泛的同义、近义或相关词，或减少关键词后重试。"
+        }
         return buildJsonArray {
             hits.forEach { hit ->
                 addJsonObject {
                     put("path", hit.node.relativePath)
                     hit.snippet?.let { put("snippet", it) }
+                    put("matched", buildJsonArray { hit.matchedTerms.forEach { add(JsonPrimitive(it)) } })
+                    put("score", hit.score)
                 }
             }
         }.toString()
@@ -192,7 +196,7 @@ class VaultToolExecutor @Inject constructor(
         const val MAX_NOTE_CHARS = 32_768
 
         /** search_notes 命中上限。 */
-        const val SEARCH_LIMIT = 20
+        const val SEARCH_LIMIT = 30
 
         /** 与展示层一致的隐藏目录过滤（附件夹经图库浏览，不进列表）。 */
         val HIDDEN_DIRS = setOf(".obsidian", ".trash", ".git", VaultRepository.ATTACHMENT_DIR)

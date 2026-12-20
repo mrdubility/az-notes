@@ -231,6 +231,61 @@ class VaultToolExecutorTest {
         assertTrue(miss.resultText.startsWith("未找到"))
     }
 
+    @Test
+    fun `search notes matches any candidate term and ranks more matched terms first`() {
+        val vault = vault()
+        File(vault, "alpha.md").writeText("alpha beta")
+        File(vault, "beta.md").writeText("only beta here")
+        File(vault, "mood.md").writeText("今天和朋友聊天，哈哈哈笑了一下午")
+        File(vault, "other.md").writeText("无关内容")
+
+        val both = executor.execute(
+            vault.absolutePath,
+            call(ToolSpecs.SEARCH_NOTES, args("query" to JsonPrimitive("alpha beta")))
+        )
+        val bothArray = json.parseToJsonElement(both.resultText) as JsonArray
+        assertEquals(listOf("alpha.md", "beta.md"), bothArray.paths())
+        val first = bothArray[0] as JsonObject
+        assertEquals(
+            listOf("alpha", "beta"),
+            (first["matched"] as JsonArray).map { (it as JsonPrimitive).content }
+        )
+        assertTrue((first["score"] as JsonPrimitive).content.toInt() > 0)
+
+        val mood = executor.execute(
+            vault.absolutePath,
+            call(ToolSpecs.SEARCH_NOTES, args("query" to JsonPrimitive("开心，高兴 哈哈 嘻嘻")))
+        )
+        val moodArray = json.parseToJsonElement(mood.resultText) as JsonArray
+        assertEquals(listOf("mood.md"), moodArray.paths())
+        val moodHit = moodArray[0] as JsonObject
+        assertEquals(
+            listOf("哈哈"),
+            (moodHit["matched"] as JsonArray).map { (it as JsonPrimitive).content }
+        )
+        assertTrue((moodHit["snippet"] as JsonPrimitive).content.contains("哈哈"))
+    }
+
+    @Test
+    fun `search notes boosts title match and accepts comma separated terms`() {
+        val vault = vault()
+        File(vault, "Kotlin 指南.md").writeText("正文没有相关关键词")
+        File(vault, "其他.md").writeText("正文提到 Kotlin 协程")
+
+        val result = executor.execute(
+            vault.absolutePath,
+            call(ToolSpecs.SEARCH_NOTES, args("query" to JsonPrimitive("Kotlin，指南")))
+        )
+        val arr = json.parseToJsonElement(result.resultText) as JsonArray
+        assertEquals(listOf("Kotlin 指南.md", "其他.md"), arr.paths())
+        val titleHit = arr[0] as JsonObject
+        assertEquals(
+            listOf("Kotlin", "指南"),
+            (titleHit["matched"] as JsonArray).map { (it as JsonPrimitive).content }
+        )
+        assertNull(titleHit["snippet"])
+    }
+
     // ---------- preview（执行前轨迹预览，状态行先行） ----------
 
     @Test
