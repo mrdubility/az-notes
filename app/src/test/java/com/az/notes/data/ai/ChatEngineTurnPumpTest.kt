@@ -47,6 +47,31 @@ class ChatEngineTurnPumpTest {
     }
 
     @Test
+    fun `text prefix is emitted once before the first non-empty text delta`() = runTest {
+        val received = mutableListOf<StreamEvent>()
+        val stats = TurnStats()
+        flowOf(
+            StreamEvent.ReasoningDelta("思考"),
+            StreamEvent.TextDelta(""),
+            StreamEvent.TextDelta("第二段"),
+            StreamEvent.TextDelta("继续"),
+            StreamEvent.MessageStop
+        ).pumpTurn(collectorInto(received), stats, textPrefix = "\n\n")
+
+        assertEquals(
+            listOf(
+                StreamEvent.ReasoningDelta("思考"),
+                StreamEvent.TextDelta(""),
+                StreamEvent.TextDelta("\n\n"),
+                StreamEvent.TextDelta("第二段"),
+                StreamEvent.TextDelta("继续")
+            ),
+            received
+        )
+        assertEquals("第二段继续", stats.turnText.toString())
+    }
+
+    @Test
     fun `reasoning delta is forwarded`() = runTest {
         val received = mutableListOf<StreamEvent>()
         val stats = TurnStats()

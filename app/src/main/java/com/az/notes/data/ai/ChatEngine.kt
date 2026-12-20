@@ -81,6 +81,8 @@ class ChatEngine @Inject constructor(
             var forceAttempts = 0
             // 全程是否产出过正文文本（「零正文结束」一律视为异常）
             var producedAnyText = false
+            // 上一轮正文结尾（只留末尾两字符，用于判断下一轮正文是否需要另起段落）
+            var lastRoundEnding = ""
 
             /** 执行一批工具调用并回填传输态：状态行先行（preview），执行后发 Completed。 */
             suspend fun runTools(
@@ -139,9 +141,19 @@ class ChatEngine @Inject constructor(
                     tools = if (toolsEnabled) ToolSpecs.ALL else null
                 )
                 // 单轮事件泵：统计并在其内部把正文 / 思考 / 失败事件转发到本 flow 输出（VM）
+                // 同一轮对话会多次请求模型：非首轮正文另起段落，避免直接续接在上一轮同一行
                 val stats = TurnStats()
-                adapter.stream(request, apiKey).pumpTurn(this, stats)
-                if (stats.producedAnyText) producedAnyText = true
+                val roundTextPrefix = when {
+                    !producedAnyText -> ""
+                    lastRoundEnding.endsWith("\n\n") -> ""
+                    lastRoundEnding.endsWith("\n") -> "\n"
+                    else -> "\n\n"
+                }
+                adapter.stream(request, apiKey).pumpTurn(this, stats, textPrefix = roundTextPrefix)
+                if (stats.producedAnyText) {
+                    producedAnyText = true
+                    lastRoundEnding = stats.turnText.takeLast(2)
+                }
                 // 线路诊断：每轮事件统计（正文长度 / 思考长度 / 工具调用数 / 是否失败）
                 AiDiag.emit(
                     "ai_round",
@@ -322,10 +334,20 @@ internal class TurnStats {
  * 失败事件全部静默丢弃（工具状态行走 out.emit 直发，故仅表现「已读取文档但无回答」）。
  * 回归测试：ChatEngineTurnPumpTest。
  */
-internal suspend fun Flow<StreamEvent>.pumpTurn(out: FlowCollector<StreamEvent>, stats: TurnStats) {
+internal suspend fun Flow<StreamEvent>.pumpTurn(
+    out: FlowCollector<StreamEvent>,
+    stats: TurnStats,
+    /** 本轮首个非空正文增量前插入的分隔文本（用于多轮请求的段落分隔；不计入 [stats.turnText]） */
+    textPrefix: String = ""
+) {
+    var prefixPending = textPrefix.isNotEmpty()
     transformWhile { event ->
         when (event) {
             is StreamEvent.TextDelta -> {
+                if (prefixPending && event.text.isNotEmpty()) {
+                    prefixPending = false
+                    emit(StreamEvent.TextDelta(textPrefix))
+                }
                 stats.turnText.append(event.text)
                 stats.producedAnyText = true
                 emit(event)
