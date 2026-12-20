@@ -152,7 +152,7 @@ class ChatEngine @Inject constructor(
                 adapter.stream(request, apiKey).pumpTurn(this, stats, textPrefix = roundTextPrefix)
                 if (stats.producedAnyText) {
                     producedAnyText = true
-                    lastRoundEnding = stats.turnText.takeLast(2)
+                    lastRoundEnding = stats.turnText.takeLast(2).toString()
                 }
                 // 线路诊断：每轮事件统计（正文长度 / 思考长度 / 工具调用数 / 是否失败）
                 AiDiag.emit(
